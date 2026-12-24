@@ -1,4 +1,4 @@
-<div class="content-wrapper">
+<div class="row">
 
     <section class="content-header">
         <div class="container-fluid">
@@ -6,7 +6,7 @@
         </div>
     </section>
 
-    <section class="content">
+    <section class="content col-md-12">
         <div class="container-fluid">
 
             <div class="card card-primary">

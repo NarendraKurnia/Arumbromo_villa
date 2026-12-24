@@ -1,0 +1,1 @@
+<?php  namespace App\Http\Controllers;  use Illuminate\Http\Request;  class FasilitasController extends Controller {     public function index()     {         $title = 'Fasilitas Arum Bromo Villas';          return view('fasilitas.index', compact('title'));     } }

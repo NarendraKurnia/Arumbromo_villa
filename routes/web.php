@@ -14,7 +14,8 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\PaymentController;
-
+use App\Http\Controllers\LokasiController;
+use App\Http\Controllers\LanguageController;
 
 use App\Http\Controllers\Adminarum\DashboardController;
 use App\Http\Controllers\Adminarum\AccountController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Adminarum\RoomImageaController;
 use App\Http\Controllers\Adminarum\VoucheraController;
 use App\Http\Controllers\Adminarum\LaporanaController;
 use App\Http\Controllers\Adminarum\ReviewaController;
+use App\Http\Controllers\Adminarum\PaymentaController;
 
 // ==========================================
 // FRONTEND
@@ -84,12 +86,27 @@ Route::middleware('guest')->group(function () {
 
 });
 
+// Halaman Lokasi
+Route::get('/lokasi', [LokasiController::class, 'index'])
+    ->name('lokasi.index');
 
+// Simpan Review Customer
+Route::post('/lokasi/review', [LokasiController::class, 'storeReview'])
+    ->name('review.store');
 // LOGOUT
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('user.session')
     ->name('logout');
 
+// Halaman Fasilitas Public
+Route::get('/fasilitas', function () {
+    return view('fasilitas.index', [
+        'title' => 'Fasilitas Arum Bromo Villas'
+    ]);
+})->name('fasilitas.index');
+
+Route::get('/language/{locale}', [LanguageController::class, 'switch'])
+    ->name('language.switch');
 
 // ==========================================
 // PROFILE
