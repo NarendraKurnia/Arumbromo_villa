@@ -63,10 +63,15 @@ Route::post('/booking', [BookingController::class, 'store'])
 
 Route::get('/booking/{bookingCode}', [BookingController::class, 'detail'])
     ->name('booking.detail');
+    
+Route::post('/booking/{bookingCode}/payment/proof', [PaymentController::class, 'uploadProof'])
+    ->name('payment.proof');
 
-Route::get('/booking/{bookingCode}/whatsapp-confirmation',
-        [PaymentController::class, 'whatsappConfirmation']
-    )->name('payment.whatsapp');
+Route::get('/booking/{bookingCode}/payment-receipt', [PaymentController::class, 'receipt'])
+    ->name('payment.receipt');
+
+Route::get('/booking/{bookingCode}/whatsapp-confirmation', [PaymentController::class, 'whatsappConfirmation'])
+    ->name('payment.whatsapp');
 
 
 // ==========================================

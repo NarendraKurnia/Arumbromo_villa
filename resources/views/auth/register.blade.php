@@ -56,7 +56,7 @@
                 class="inline-flex items-center text-gray-600 hover:text-yellow-700 mb-6 transition">
 
                 <i class="fas fa-arrow-left mr-2"></i>
-                <span class="text-sm">Kembali ke Beranda</span>
+                <span class="text-sm">Back to home</span>
 
             </a>
 
@@ -112,7 +112,7 @@
                 <div class="mb-4">
 
                     <label for="name" class="block text-sm font-medium text-gray-700 mb-1">
-                        Nama Lengkap
+                        Name
                     </label>
 
                     <div class="flex items-center border border-gray-300 rounded-lg px-3 py-3 bg-white focus-within:border-yellow-700 transition">
@@ -164,7 +164,7 @@
                 <div class="mb-4">
 
                     <label for="phone" class="block text-sm font-medium text-gray-700 mb-1">
-                        Nomor WhatsApp
+                        WhatsApp Number
                     </label>
 
                     <div class="flex items-center border border-gray-300 rounded-lg px-3 py-3 bg-white focus-within:border-yellow-700 transition">
@@ -224,7 +224,7 @@
                 <div class="mb-6">
 
                     <label for="password_confirmation" class="block text-sm font-medium text-gray-700 mb-1">
-                        Konfirmasi Password
+                        Password Confirmation
                     </label>
 
                     <div class="flex items-center border border-gray-300 rounded-lg px-3 py-3 bg-white focus-within:border-yellow-700 transition">
@@ -260,7 +260,7 @@
                     class="w-full bg-yellow-700 hover:bg-yellow-800 text-white py-3 rounded-lg transition duration-200 font-semibold shadow-sm">
 
                     <i class="fas fa-user-plus mr-2"></i>
-                    Daftar Sekarang
+                    Register Now
 
                 </button>
 

@@ -175,58 +175,96 @@ class PaymentController extends Controller
     /**
      * Mengunggah bukti pembayaran.
      */
-    public function uploadProof(Request $request, $bookingCode)
-    {
-        $booking = $this->findBooking($bookingCode);
+    /**
+ * Mengunggah bukti pembayaran.
+ */
+public function uploadProof(Request $request, $bookingCode)
+{
+    $booking = $this->findBooking($bookingCode);
 
-        if ($booking->status !== 'pending') {
-            return back()->with('error', 'Booking tidak dapat dibayar.');
-        }
-
-        if (
-            $booking->expires_at &&
-            Carbon::parse($booking->expires_at)->isPast()
-        ) {
-            return back()->with('error', 'Waktu pembayaran telah berakhir.');
-        }
-
-        $validated = $request->validate([
-            'proof_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
-        ]);
-
-        $payment = DB::table('payments')
-            ->where('booking_id', $booking->id)
-            ->where('status', 'pending')
-            ->whereNotNull('payment_method_id')
-            ->latest('id')
-            ->first();
-
-        if (!$payment) {
-            return back()->with(
-                'error',
-                'Pilih metode pembayaran terlebih dahulu.'
-            );
-        }
-
-        $path = $request->file('proof_image')
-            ->store('payments/proofs', 'public');
-
-        if ($payment->proof_image) {
-            Storage::disk('public')->delete($payment->proof_image);
-        }
-
-        DB::table('payments')
-            ->where('id', $payment->id)
-            ->update([
-                'proof_image' => $path,
-                'updated_at' => now(),
-            ]);
-
-        return redirect()
-            ->route('payment.create', $bookingCode)
-            ->with('success', 'Bukti pembayaran berhasil dikirim. Menunggu verifikasi admin.');
+    if ($booking->status !== 'pending') {
+        return back()->with('error', 'Booking tidak dapat dibayar.');
     }
 
+    if (
+        $booking->expires_at &&
+        Carbon::parse($booking->expires_at)->isPast()
+    ) {
+        return back()->with('error', 'Waktu pembayaran telah berakhir.');
+    }
+
+    $request->validate([
+        'proof_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+    ]);
+
+    $payment = DB::table('payments')
+        ->where('booking_id', $booking->id)
+        ->where('status', 'pending')
+        ->whereNotNull('payment_method_id')
+        ->latest('id')
+        ->first();
+
+    if (!$payment) {
+        return back()->with(
+            'error',
+            'Pilih metode pembayaran terlebih dahulu.'
+        );
+    }
+
+    $path = $request->file('proof_image')
+        ->store('payments/proofs', 'public');
+
+    if ($payment->proof_image) {
+        Storage::disk('public')->delete($payment->proof_image);
+    }
+
+    DB::table('payments')
+        ->where('id', $payment->id)
+        ->update([
+            'proof_image' => $path,
+            'updated_at' => now(),
+        ]);
+
+    // Simpan kode booking guest agar dapat mengakses halaman struk.
+    if (!$booking->user_id) {
+        session(['guest_booking_code' => $bookingCode]);
+    }
+
+    // Arahkan langsung ke halaman struk pembayaran.
+    return redirect()
+        ->route('payment.receipt', $bookingCode)
+        ->with('success', 'Bukti pembayaran berhasil diunggah.');
+}
+
+    /**
+ * Halaman struk pembayaran.
+ */
+public function receipt($bookingCode)
+{
+    $booking = $this->findBooking($bookingCode);
+
+    $payment = DB::table('payments')
+        ->where('booking_id', $booking->id)
+        ->latest('id')
+        ->first();
+
+    if (!$payment || !$payment->proof_image) {
+        return redirect()
+            ->route('payment.create', $bookingCode)
+            ->with('error', 'Bukti pembayaran belum diunggah.');
+    }
+
+    $selectedMethod = DB::table('payment_methods')
+        ->where('id', $payment->payment_method_id)
+        ->first();
+
+    return view('booking.payment-receipt', [
+        'title' => 'Struk Pembayaran - Arum Bromo Villas',
+        'booking' => $booking,
+        'payment' => $payment,
+        'selectedMethod' => $selectedMethod,
+    ]);
+}
     /**
      * Konfirmasi booking melalui WhatsApp.
      */

@@ -55,7 +55,7 @@
 <main class="min-h-screen bg-gray-50">
 
     {{-- ===================== HERO ===================== --}}
-    <section class="bg-brand-black px-5 py-12 text-white sm:py-16">
+    <section class="bg-brand-black px-5 py-12 text-white sm:py-24">
         <div class="mx-auto max-w-7xl">
 
             <p class="text-xs font-semibold uppercase tracking-[0.3em] text-white/60">

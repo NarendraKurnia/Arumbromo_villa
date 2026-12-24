@@ -1,7 +1,45 @@
 
 @include('layout.head')
 @include('layout.header')
+ {{-- ===================== HERO ===================== --}}
+    <section class="bg-brand-black px-5 py-12 text-white sm:py-24">
+        <div class="mx-auto max-w-7xl">
 
+            <p class="text-xs font-semibold uppercase tracking-[0.3em] text-white/60">
+                Arum Bromo Villas
+            </p>
+
+            <h1 class="mt-3 font-heading text-3xl font-semibold sm:text-4xl">
+                {{ __('Konfirmasi Pemesanan') }}
+            </h1>
+
+            <p class="mt-3 max-w-xl text-sm leading-7 text-white/70">
+                {{ __('Periksa kembali detail pemesananmu sebelum melanjutkan ke pembayaran.') }}
+            </p>
+
+            {{-- Indikator langkah --}}
+            <ol class="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium">
+                <li class="flex items-center gap-2 text-white/50">
+                    <span class="flex h-6 w-6 items-center justify-center rounded-full border border-white/30">1</span>
+                    {{ __('Pilih Kamar') }}
+                </li>
+
+                <li class="h-px w-6 bg-white/20"></li>
+
+                <li class="flex items-center gap-2 text-white/50">
+                    <span class="flex h-6 w-6 items-center justify-center rounded-full border border-white/30">2</span>
+                    {{ __('Konfirmasi') }}
+                </li>
+
+                <li class="h-px w-6 bg-white/20"></li>
+
+                <li class="flex items-center gap-2 text-white">
+                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand-red">3</span>
+                    {{ __('Pembayaran') }}
+                </li>
+            </ol>
+        </div>
+    </section>
 <section class="min-h-screen bg-gray-50 pt-32 pb-16">
     <div class="max-w-5xl mx-auto px-4">
 
@@ -71,7 +109,7 @@
                                         </p>
 
                                         <p class="text-sm text-gray-500">
-                                            {{ $method->bank_name ?? 'Pembayaran Digital' }}
+                                            {{ $method->bank_name ?? __('Pembayaran Digital') }}
                                         </p>
                                     </div>
 
@@ -191,7 +229,7 @@
                                     </p>
 
                                     <div class="text-sm text-gray-600 whitespace-pre-line">
-                                        {{ $selectedMethod->instructions }}
+                                        {{ __($selectedMethod->instructions) }}
                                     </div>
                                 </div>
                             @endif
@@ -231,7 +269,7 @@
 
                             </div>
 
-                            {{-- KONFIRMASI WHATSAPP --}}
+                            {{-- TOMBOL KONFIRMASI WHATSAPP --}}
                             <div class="mt-6">
 
                                 <a href="{{ route('payment.whatsapp', $booking->booking_code) }}"
@@ -357,16 +395,6 @@
                             </p>
                         </div>
 
-                        <div>
-                            <p class="text-gray-500">
-                                {{ __('Status Booking') }}
-                            </p>
-
-                            <span class="inline-block mt-1 bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-xs font-semibold">
-                                {{ strtoupper($booking->status) }}
-                            </span>
-                        </div>
-
                     </div>
 
                 </div>
@@ -375,60 +403,5 @@
         </div>
     </div>
 </section>
-@if(session('show_whatsapp_modal'))
-    <dialog id="whatsappConfirmationModal"
-        class="w-full max-w-md rounded-2xl p-0 shadow-2xl backdrop:bg-black/60">
-
-        <div class="p-7 text-center">
-
-            <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-                <i class="fas fa-check-circle text-3xl text-green-600"></i>
-            </div>
-
-            <h2 class="mb-3 text-xl font-bold text-gray-900">
-                Bukti Pembayaran Berhasil Diunggah!
-            </h2>
-
-            <p class="mb-6 text-sm leading-relaxed text-gray-600">
-                Bukti pembayaran Anda telah berhasil dikirim.
-                Silakan lanjutkan konfirmasi pesanan melalui WhatsApp
-                Admin Arum Bromo Villas agar pembayaran dapat segera diperiksa.
-            </p>
-
-            <div class="flex flex-col gap-3">
-
-                <a href="{{ route('payment.whatsapp', $booking->booking_code) }}"
-                   class="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3.5 font-semibold text-white transition hover:bg-green-700">
-
-                    <i class="fab fa-whatsapp text-xl"></i>
-                    Konfirmasi melalui WhatsApp
-                </a>
-
-                <button type="button"
-                    onclick="document.getElementById('whatsappConfirmationModal').close()"
-                    class="w-full rounded-xl border border-gray-300 px-5 py-3 font-semibold text-gray-600 transition hover:bg-gray-100">
-
-                    Nanti Saja
-                </button>
-
-            </div>
-
-            <p class="mt-4 text-xs text-gray-400">
-                Pastikan Anda sudah mengunggah bukti pembayaran yang benar.
-            </p>
-
-        </div>
-    </dialog>
-
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const modal = document.getElementById('whatsappConfirmationModal');
-
-            if (modal) {
-                modal.showModal();
-            }
-        });
-    </script>
-@endif
 
 @include('layout.footer')

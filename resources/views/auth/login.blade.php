@@ -135,11 +135,6 @@
   </button>
 
   <!-- Login Gmail -->
-  <button type="submit"
-      class="w-full bg-blue-700 hover:bg-yellow-800 text-white py-2 rounded transition mt-4 flex items-center justify-center gap-2">
-      <!-- SVG icon Google -->
-      Login with Google
-  </button>
 </form>
 
 
