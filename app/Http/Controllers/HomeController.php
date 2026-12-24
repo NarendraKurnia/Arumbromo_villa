@@ -24,7 +24,9 @@ class HomeController extends Controller
 
         // Mengambil review terbaru
         $reviews = ReviewModel::latest()
-            ->take(6)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id_review')
+            ->limit(20)
             ->get();
 
         // Mengambil informasi user yang sedang login

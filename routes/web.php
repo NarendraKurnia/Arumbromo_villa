@@ -29,6 +29,8 @@ use App\Http\Controllers\Adminarum\VoucheraController;
 use App\Http\Controllers\Adminarum\LaporanaController;
 use App\Http\Controllers\Adminarum\ReviewaController;
 use App\Http\Controllers\Adminarum\PaymentaController;
+use App\Http\Controllers\Adminarum\PaymentMethodaController;
+
 
 // ==========================================
 // FRONTEND
@@ -49,7 +51,6 @@ Route::get('/room/{id}', [RoomController::class, 'show'])
 Route::get('/ketersediaan-kamar', [AvailabilityController::class, 'index'])
     ->name('availability.index');
 
-
 // ==========================================
 // BOOKING
 // ==========================================
@@ -62,6 +63,24 @@ Route::post('/booking', [BookingController::class, 'store'])
 
 Route::get('/booking/{bookingCode}', [BookingController::class, 'detail'])
     ->name('booking.detail');
+
+Route::get('/booking/{bookingCode}/whatsapp-confirmation',
+        [PaymentController::class, 'whatsappConfirmation']
+    )->name('payment.whatsapp');
+
+
+// ==========================================
+// PAYMENT MANUAL
+// ==========================================
+
+Route::get('/booking/{bookingCode}/payment', [PaymentController::class, 'create'])
+    ->name('payment.create');
+
+Route::post('/booking/{bookingCode}/payment/method', [PaymentController::class, 'selectMethod'])
+    ->name('payment.method');
+
+Route::post('/booking/{bookingCode}/payment/proof', [PaymentController::class, 'uploadProof'])
+    ->name('payment.proof');
 
 
 // ==========================================
@@ -122,14 +141,9 @@ Route::middleware('user.session')->group(function () {
         
     Route::post('/booking/{bookingCode}/payment', [PaymentController::class, 'create'])
         ->name('payment.create');
+    
 
 });
-// ==========================================
-// MIDTRANS WEBHOOK
-// ==========================================
-
-Route::post('/midtrans/notification', [PaymentController::class, 'notification'])
-    ->name('midtrans.notification');
 
 // ==========================================
 // OTP VERIFICATION
@@ -358,11 +372,28 @@ Route::put('/review/update/{id}', [ReviewaController::class, 'update'])
 Route::delete('/review/hapus/{id}', [ReviewaController::class, 'destroy'])
     ->name('review.destroy');
 
+// Manajemen Metode Pembayaran
+    Route::get('/payment-methods', [PaymentMethodaController::class, 'index'])
+        ->name('payment_methods.index');
+
+    Route::get('/payment-methods/create', [PaymentMethodaController::class, 'create'])
+        ->name('payment_methods.create');
+
+    Route::post('/payment-methods', [PaymentMethodaController::class, 'store'])
+        ->name('payment_methods.store');
+
+    Route::get('/payment-methods/{id}/edit', [PaymentMethodaController::class, 'edit'])
+        ->name('payment_methods.edit');
+
+    Route::put('/payment-methods/{id}', [PaymentMethodaController::class, 'update'])
+        ->name('payment_methods.update');
+
+    Route::delete('/payment-methods/{id}', [PaymentMethodaController::class, 'destroy'])
+        ->name('payment_methods.destroy');
+
+
+
 });
-
-
-
-
 
 Route::get('/gambar-kamar', function () {
     return 'Halaman Gambar Kamar Sedang Dalam Pengembangan';

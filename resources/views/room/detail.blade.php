@@ -138,7 +138,7 @@
                         {{-- Tambahan Tamu --}}
                         <div class="rounded-lg bg-gray-50 p-5">
                             <p class="text-xs uppercase tracking-widest text-gray-500">
-                                {{ __('Tambahan Tamu') }}
+                                {{ __('Anak') }}
                             </p>
 
                             <p class="mt-2 font-heading text-xl font-semibold">

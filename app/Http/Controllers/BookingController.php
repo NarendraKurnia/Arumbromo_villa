@@ -82,35 +82,35 @@ class BookingController extends Controller
         'vouchers' => $vouchers,
     ]);
 }
-
-    /**
-     * Membuat booking baru.
-     */
     /**
  * Membuat booking baru.
  */
+
 public function store(Request $request)
 {
-    // 1. Memastikan pengguna sudah login
     $userId = session('id_user');
 
-    if (!$userId) {
-        return redirect()->route('login')
-            ->with('error', 'Silakan login terlebih dahulu untuk melakukan pemesanan.');
+    // Periksa akun apabila customer sudah login.
+    $user = null;
+
+    if ($userId) {
+        $user = User::find($userId);
+
+        if (!$user || $user->status !== 'active') {
+            session()->forget([
+                'id_user',
+                'username',
+                'nama',
+                'role'
+            ]);
+
+            return redirect()->route('login')
+                ->with('error', 'Akun tidak aktif.');
+        }
     }
 
-    // 2. Memastikan akun pengguna masih aktif
-    $user = User::find($userId);
-
-    if (!$user || $user->status !== 'active') {
-        session()->forget(['id_user', 'username', 'nama', 'role']);
-
-        return redirect()->route('login')
-            ->with('error', 'Akun kamu tidak aktif. Silakan hubungi administrator.');
-    }
-
-    // 3. Validasi input
-    $validated = $request->validate([
+    // Validasi data booking.
+    $rules = [
         'room_id' => 'required|integer|exists:rooms,id',
         'check_in' => 'required|date|after_or_equal:today',
         'check_out' => 'required|date|after:check_in',
@@ -118,7 +118,16 @@ public function store(Request $request)
         'anak' => 'nullable|integer|min:0',
         'quantity' => 'required|integer|min:1',
         'voucher_id' => 'nullable|integer|exists:vouchers,id',
-    ]);
+    ];
+
+    // Validasi informasi tamu jika belum login.
+    if (!$userId) {
+        $rules['guest_name'] = 'required|string|max:150';
+        $rules['guest_email'] = 'required|email|max:150';
+        $rules['guest_phone'] = 'required|string|max:25';
+    }
+
+    $validated = $request->validate($rules);
 
     $checkIn = Carbon::parse($validated['check_in']);
     $checkOut = Carbon::parse($validated['check_out']);
@@ -130,11 +139,9 @@ public function store(Request $request)
     $totalGuests = $dewasa + $anak;
     $totalNights = (int) $checkIn->diffInDays($checkOut);
 
-    // Voucher yang dipilih pelanggan
     $voucherId = $validated['voucher_id'] ?? null;
 
     try {
-
         $bookingCode = DB::transaction(function () use (
             $validated,
             $userId,
@@ -146,7 +153,7 @@ public function store(Request $request)
             $voucherId
         ) {
 
-            // 4. Mengunci data kamar selama transaksi
+            // Kunci kamar selama proses booking.
             $room = DB::table('rooms')
                 ->where('id', $validated['room_id'])
                 ->where('status', 'active')
@@ -155,23 +162,23 @@ public function store(Request $request)
 
             if (!$room) {
                 throw new \DomainException(
-                    'Kamar tidak ditemukan atau sedang tidak tersedia.'
+                    'Kamar tidak ditemukan atau tidak aktif.'
                 );
             }
 
-            // 5. Memeriksa kapasitas kamar
-            $capacityPerRoom = (int) $room->capacity
-                + (int) $room->max_extra_guests;
+            // Periksa kapasitas.
+            $capacity = (
+                (int) $room->capacity +
+                (int) $room->max_extra_guests
+            ) * $quantity;
 
-            $maxCapacity = $capacityPerRoom * $quantity;
-
-            if ($totalGuests > $maxCapacity) {
+            if ($totalGuests > $capacity) {
                 throw new \DomainException(
-                    'Jumlah tamu melebihi kapasitas kamar yang dipilih.'
+                    'Jumlah tamu melebihi kapasitas kamar.'
                 );
             }
 
-            // 6. Memeriksa ketersediaan kamar
+            // Periksa ketersediaan kamar.
             $bookedUnits = DB::table('booking_details')
                 ->join(
                     'bookings',
@@ -194,15 +201,16 @@ public function store(Request $request)
                 ->where('bookings.check_out', '>', $checkIn->toDateString())
                 ->sum('booking_details.quantity');
 
-            $availableUnits = (int) $room->total_units - (int) $bookedUnits;
+            $availableUnits =
+                (int) $room->total_units - (int) $bookedUnits;
 
             if ($quantity > $availableUnits) {
                 throw new \DomainException(
-                    'Maaf, jumlah kamar yang tersedia tidak mencukupi.'
+                    'Jumlah kamar yang tersedia tidak mencukupi.'
                 );
             }
 
-            // 7. Menghitung harga berdasarkan tanggal menginap
+            // Hitung harga berdasarkan musim.
             $subtotalPerUnit = 0;
 
             for (
@@ -210,7 +218,6 @@ public function store(Request $request)
                 $date->lt($checkOut);
                 $date->addDay()
             ) {
-
                 $seasonalPrice = DB::table('room_seasonal_prices')
                     ->where('room_id', $room->id)
                     ->where('status', 'active')
@@ -219,143 +226,110 @@ public function store(Request $request)
                     ->orderByDesc('start_date')
                     ->first();
 
-                if ($seasonalPrice) {
-                    $price = (float) $seasonalPrice->price_per_night;
-                } else {
-                    $price = (float) $room->price_per_night;
-                }
+                $price = $seasonalPrice
+                    ? (float) $seasonalPrice->price_per_night
+                    : (float) $room->price_per_night;
 
                 $subtotalPerUnit += $price;
             }
 
-            // Total harga seluruh kamar sebelum diskon
             $subtotal = $subtotalPerUnit * $quantity;
 
-            // Harga rata-rata per malam untuk satu kamar
             $averagePrice = round(
                 $subtotalPerUnit / $totalNights,
                 2
             );
 
-            // ==========================================
-            // 8. VALIDASI DAN PERHITUNGAN VOUCHER
-            // ==========================================
+            // =================================
+            // VOUCHER
+            // =================================
 
             $voucher = null;
             $voucherCode = null;
             $discountAmount = 0;
 
             if ($voucherId) {
-
-                // Mengunci voucher selama proses transaksi
                 $voucher = DB::table('vouchers')
                     ->where('id', $voucherId)
                     ->lockForUpdate()
                     ->first();
 
-                if (!$voucher) {
+                if (!$voucher || $voucher->status !== 'active') {
                     throw new \DomainException(
-                        'Voucher tidak ditemukan.'
+                        'Voucher tidak tersedia.'
                     );
                 }
 
-                // Memeriksa status voucher
-                if ($voucher->status !== 'active') {
-                    throw new \DomainException(
-                        'Voucher sudah tidak aktif.'
-                    );
-                }
-
-                // Memeriksa masa berlaku
                 if (
                     Carbon::parse($voucher->start_date)->gt(now()) ||
                     Carbon::parse($voucher->end_date)->lt(now())
                 ) {
                     throw new \DomainException(
-                        'Voucher belum berlaku atau sudah kedaluwarsa.'
+                        'Voucher sudah tidak berlaku.'
                     );
                 }
 
-                // Memeriksa minimal transaksi
                 if ($subtotal < (float) $voucher->min_booking_amount) {
                     throw new \DomainException(
-                        'Minimal transaksi untuk menggunakan voucher adalah Rp' .
-                        number_format(
-                            (float) $voucher->min_booking_amount,
-                            0,
-                            ',',
-                            '.'
-                        ) . '.'
+                        'Minimal transaksi belum memenuhi syarat voucher.'
                     );
                 }
 
-                // Memeriksa batas penggunaan keseluruhan
                 if (
                     $voucher->usage_limit !== null &&
-                    (int) $voucher->used_count >= (int) $voucher->usage_limit
+                    $voucher->used_count >= $voucher->usage_limit
                 ) {
                     throw new \DomainException(
-                        'Kuota penggunaan voucher sudah habis.'
+                        'Kuota voucher sudah habis.'
                     );
                 }
 
-                // Memeriksa batas penggunaan per pengguna
-                if ($voucher->usage_per_user !== null) {
-
+                // Batas penggunaan per akun hanya dapat
+                // diperiksa untuk customer yang login.
+                if ($userId && $voucher->usage_per_user !== null) {
                     $userUsage = DB::table('voucher_redemptions')
                         ->where('voucher_id', $voucher->id)
                         ->where('user_id', $userId)
                         ->count();
 
-                    if ($userUsage >= (int) $voucher->usage_per_user) {
+                    if ($userUsage >= $voucher->usage_per_user) {
                         throw new \DomainException(
-                            'Kamu sudah mencapai batas penggunaan voucher ini.'
+                            'Batas penggunaan voucher sudah tercapai.'
                         );
                     }
                 }
 
-                // Menghitung diskon
                 if ($voucher->discount_type === 'percentage') {
-
                     $discountAmount = $subtotal *
                         ((float) $voucher->discount_value / 100);
 
-                    // Memeriksa batas maksimal diskon
                     if ($voucher->max_discount !== null) {
                         $discountAmount = min(
                             $discountAmount,
                             (float) $voucher->max_discount
                         );
                     }
-
                 } elseif ($voucher->discount_type === 'fixed') {
-
                     $discountAmount = (float) $voucher->discount_value;
-
                 }
 
-                // Diskon tidak boleh melebihi subtotal
-                $discountAmount = min($discountAmount, $subtotal);
-
-                // Pembulatan nominal diskon
-                $discountAmount = round($discountAmount, 2);
+                $discountAmount = round(
+                    min($discountAmount, $subtotal),
+                    2
+                );
 
                 $voucherCode = $voucher->code;
             }
-
-            // ==========================================
-            // 9. MENGHITUNG TOTAL PEMBAYARAN
-            // ==========================================
 
             $totalAmount = max(
                 0,
                 round($subtotal - $discountAmount, 2)
             );
 
-            // 10. Membuat kode booking
+            // Buat kode booking unik.
             do {
                 $code = 'ARV-' . now()->format('Ymd') . '-'
-                    . strtoupper(Str::random(6));
+                    . strtoupper(Str::random(8));
 
             } while (
                 DB::table('bookings')
@@ -363,9 +337,14 @@ public function store(Request $request)
                     ->exists()
             );
 
-            // 11. Menyimpan data booking
+            // Simpan booking.
             $bookingId = DB::table('bookings')->insertGetId([
                 'user_id' => $userId,
+
+                'guest_name' => $validated['guest_name'] ?? null,
+                'guest_email' => $validated['guest_email'] ?? null,
+                'guest_phone' => $validated['guest_phone'] ?? null,
+
                 'booking_code' => $code,
                 'check_in' => $checkIn->toDateString(),
                 'check_out' => $checkOut->toDateString(),
@@ -373,11 +352,9 @@ public function store(Request $request)
                 'total_nights' => $totalNights,
 
                 'subtotal_amount' => $subtotal,
-
                 'voucher_id' => $voucher ? $voucher->id : null,
                 'voucher_code' => $voucherCode,
                 'discount_amount' => $discountAmount,
-
                 'total_amount' => $totalAmount,
 
                 'status' => 'pending',
@@ -388,7 +365,7 @@ public function store(Request $request)
                 'updated_at' => now(),
             ]);
 
-            // 12. Menyimpan detail booking
+            // Simpan detail booking.
             DB::table('booking_details')->insert([
                 'booking_id' => $bookingId,
                 'room_id' => $room->id,
@@ -397,7 +374,6 @@ public function store(Request $request)
                 'price_per_night' => $averagePrice,
                 'total_nights' => $totalNights,
                 'subtotal' => $subtotal,
-
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -406,54 +382,50 @@ public function store(Request $request)
 
         }, 3);
 
-        // 13. Mengarahkan pengguna ke halaman detail booking
+        // Simpan kode booking ke session untuk akses tamu.
+        if (!$userId) {
+            session(['guest_booking_code' => $bookingCode]);
+        }
+
         return redirect()
-            ->route('booking.detail', $bookingCode)
-            ->with('success', 'Booking berhasil dibuat. Silakan lanjutkan pembayaran.');
+            ->route('payment.create', $bookingCode)
+            ->with('success', 'Booking berhasil dibuat. Silakan pilih metode pembayaran.');
 
     } catch (\DomainException $e) {
-
         return back()
             ->withInput()
             ->with('error', $e->getMessage());
 
     } catch (\Throwable $e) {
-
         report($e);
 
         return back()
             ->withInput()
-            ->with('error', 'Terjadi kesalahan saat membuat booking. Silakan coba kembali.');
+            ->with('error', 'Terjadi kesalahan saat membuat booking.');
     }
 }
-
-    /**
-     * Menampilkan detail booking.
-     */
     /**
  * Menampilkan detail booking.
  */
+
 public function detail($bookingCode)
 {
     $userId = session('id_user');
 
-    if (!$userId) {
-        return redirect()->route('login');
+    $query = DB::table('bookings')
+        ->where('booking_code', $bookingCode);
+
+    if ($userId) {
+        $query->where('user_id', $userId);
+    } else {
+        if (session('guest_booking_code') !== $bookingCode) {
+            abort(403);
+        }
+
+        $query->whereNull('user_id');
     }
 
-    $user = User::find($userId);
-
-    if (!$user || $user->status !== 'active') {
-        session()->forget(['id_user', 'username', 'nama', 'role']);
-
-        return redirect()->route('login')
-            ->with('error', 'Akun tidak aktif.');
-    }
-
-    $booking = DB::table('bookings')
-        ->where('booking_code', $bookingCode)
-        ->where('user_id', $userId)
-        ->first();
+    $booking = $query->first();
 
     if (!$booking) {
         abort(404);
@@ -463,17 +435,13 @@ public function detail($bookingCode)
         ->where('booking_id', $booking->id)
         ->get();
 
-    // Mengubah tanggal booking menjadi objek Carbon
-    $checkIn = Carbon::parse($booking->check_in);
-    $checkOut = Carbon::parse($booking->check_out);
-
     return view('booking.detail', [
         'title' => 'Detail Booking - Arum Bromo Villas',
-        'user' => $user,
+        'user' => $userId ? User::find($userId) : null,
         'booking' => $booking,
         'bookingDetails' => $bookingDetails,
-        'checkIn' => $checkIn,
-        'checkOut' => $checkOut,
+        'checkIn' => Carbon::parse($booking->check_in),
+        'checkOut' => Carbon::parse($booking->check_out),
     ]);
 }
 }

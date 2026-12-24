@@ -4,7 +4,7 @@
       <div class="lg:col-span-4">
         <a href="{{ url('/') }}" class="inline-flex items-center gap-2">
           <span class="grid h-9 w-9 place-items-center rounded-full bg-brand-red font-heading font-bold">V</span>
-          <span class="font-heading text-lg font-semibold">Villa Asri</span>
+          <span class="font-heading text-lg font-semibold">Arum Bromo Villas</span>
         </a>
         <p class="mt-4 max-w-xs text-sm text-white/50">
           Villa privat dengan suasana tenang, layanan hangat, dan pengalaman menginap yang tak terlupakan.
@@ -24,10 +24,10 @@
       <div class="lg:col-span-3">
         <h4 class="font-mono text-xs text-white/30">Kontak</h4>
         <div class="mt-4 space-y-4 text-sm text-white/60">
-          <div><span class="font-mono text-[11px] text-white/40">Email</span><p>halo@villaasri.id</p></div>
+          <div><span class="font-mono text-[11px] text-white/40">Email</span><p>arumbromovillas@gmail.com</p></div>
           <div><span class="font-mono text-[11px] text-white/40">WhatsApp</span><p>+62 812-0000-0000</p></div>
           <div><span class="font-mono text-[11px] text-white/40">Alamat</span>
-            <p class="leading-relaxed">Jl. Raya Ubud No. 88, Gianyar, Bali 80571</p></div>
+            <p class="leading-relaxed">Jl. Raya Bromo, Dusun II Jombok RT. 08/03, Dusun 2, Sapikerep 67254</p></div>
         </div>
       </div>
 
@@ -42,7 +42,7 @@
     </div>
 
     <div class="mt-12 border-t border-white/10 py-6 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-      <p class="font-mono text-xs text-white/30">© {{ date('Y') }} Villa Asri. Hak cipta dilindungi.</p>
+      <p class="font-mono text-xs text-white/30">© {{ date('Y') }} Arum Bromo Villa. Hak cipta dilindungi.</p>
       <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})"
               class="font-mono text-xs text-white/30 hover:text-white/60">Kembali ke atas ↑</button>
     </div>

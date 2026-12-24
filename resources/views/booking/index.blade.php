@@ -481,21 +481,6 @@
 
                             <ul class="max-h-56 space-y-3 overflow-y-auto pr-1">
                                 @forelse ($nightlyPrices as $night)
-                                    <li class="flex items-start justify-between gap-4 text-sm">
-                                        <div>
-                                            <p class="text-gray-700">
-                                                {{ $night['label'] }}
-                                            </p>
-
-                                            <p class="mt-0.5 text-xs {{ $night['season'] ? 'text-orange-600' : 'text-gray-400' }}">
-                                                {{ $night['season'] ? __($night['season']) : __('Harga normal') }}
-                                            </p>
-                                        </div>
-
-                                        <span class="font-medium text-brand-black">
-                                            {{ $rp($night['price']) }}
-                                        </span>
-                                    </li>
                                 @empty
                                     <li class="text-sm text-gray-500">
                                         {{ __('Periksa kembali tanggal menginap.') }}
@@ -548,12 +533,13 @@
                         </div>
 
                         <button
-                            type="submit"
-                            id="submitButton"
+                            type="button"
+                            id="openBookingModal"
                             @disabled($totalNights < 1)
                             class="mt-7 flex w-full items-center justify-center rounded-lg bg-brand-red px-6 py-4 text-sm font-semibold uppercase tracking-wider text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60">
                             {{ __('Lanjutkan Pemesanan') }}
                         </button>
+
 
                         <a href="{{ route('room.detail', $room->slug) }}"
                            class="mt-4 block text-center text-sm text-gray-500 transition hover:text-brand-red">
@@ -567,6 +553,206 @@
                 </aside>
 
             </div>
+
+{{-- ===================== MODAL PILIHAN BOOKING ===================== --}}
+<div
+    id="bookingModal"
+    class="fixed inset-0 z-[9999] hidden items-center justify-center overflow-y-auto bg-black/60 px-4 py-8 backdrop-blur-sm"
+    aria-hidden="true"
+>
+    <div
+        class="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bookingModalTitle"
+    >
+
+        {{-- Tombol tutup --}}
+        <button
+            type="button"
+            id="closeBookingModal"
+            class="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200 hover:text-gray-800"
+            aria-label="{{ __('Tutup') }}"
+        >
+            &times;
+        </button>
+
+        {{-- Header --}}
+        <div class="pr-8">
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand-red">
+                Arum Bromo Villas
+            </p>
+
+            <h2
+                id="bookingModalTitle"
+                class="mt-3 font-heading text-2xl font-semibold text-brand-black"
+            >
+                {{ __('Bagaimana Anda Ingin Melanjutkan?') }}
+            </h2>
+
+            <p class="mt-2 text-sm leading-6 text-gray-500">
+                {{ __('Silakan login ke akun Anda atau lanjutkan pemesanan sebagai tamu.') }}
+            </p>
+        </div>
+
+        {{-- Pilihan Login --}}
+        <div class="mt-7">
+            <a
+                href="{{ url('/login') }}"
+                class="flex w-full items-center gap-4 rounded-xl border border-gray-200 p-4 transition hover:border-brand-red hover:bg-red-50/40"
+            >
+                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-50 text-brand-red">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none"
+                         viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5m5 5H3"/>
+                    </svg>
+                </span>
+
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold text-brand-black">
+                        {{ __('Login ke Akun') }}
+                    </span>
+                    <span class="mt-1 block text-xs leading-5 text-gray-500">
+                        {{ __('Masuk menggunakan akun yang sudah Anda miliki.') }}
+                    </span>
+                </span>
+
+                <span class="text-xl text-gray-400">&rsaquo;</span>
+            </a>
+        </div>
+
+        {{-- Pemisah --}}
+        <div class="my-6 flex items-center gap-3">
+            <div class="h-px flex-1 bg-gray-200"></div>
+            <span class="text-xs font-medium uppercase tracking-wider text-gray-400">
+                {{ __('Atau') }}
+            </span>
+            <div class="h-px flex-1 bg-gray-200"></div>
+        </div>
+
+        {{-- Pilihan Tamu --}}
+        <div>
+            <button
+                type="button"
+                id="showGuestForm"
+                class="flex w-full items-center gap-4 rounded-xl border border-gray-200 p-4 text-left transition hover:border-brand-red hover:bg-red-50/40"
+            >
+                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none"
+                         viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m16 0v-2a4 4 0 00-3-3.87M14 3.13a4 4 0 010 7.75M14 7a4 4 0 01-8 0 4 4 0 018 0z"/>
+                    </svg>
+                </span>
+
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold text-brand-black">
+                        {{ __('Lanjutkan sebagai Tamu') }}
+                    </span>
+                    <span class="mt-1 block text-xs leading-5 text-gray-500">
+                        {{ __('Tidak perlu membuat akun. Cukup isi informasi kontak Anda.') }}
+                    </span>
+                </span>
+
+                <span class="text-xl text-gray-400">&rsaquo;</span>
+            </button>
+        </div>
+
+        {{-- Form Data Tamu --}}
+        <div id="guestFormSection" class="mt-6 hidden border-t border-gray-200 pt-6">
+
+            <h3 class="font-heading text-lg font-semibold text-brand-black">
+                {{ __('Informasi Pemesan') }}
+            </h3>
+
+            <p class="mt-1 text-sm text-gray-500">
+                {{ __('Lengkapi informasi berikut untuk melanjutkan pemesanan.') }}
+            </p>
+
+            <div class="mt-5 space-y-4">
+
+                {{-- Nama --}}
+                <div>
+                    <label for="guest_name" class="mb-2 block text-sm font-medium text-gray-700">
+                        {{ __('Nama Lengkap') }}
+                    </label>
+
+                    <input
+                        type="text"
+                        name="guest_name"
+                        id="guest_name"
+                        value="{{ old('guest_name') }}"
+                        placeholder="{{ __('Masukkan nama lengkap') }}"
+                        autocomplete="name"
+                        required
+                        class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-brand-red focus:ring-2 focus:ring-red-100"
+                    >
+                </div>
+
+                {{-- Email --}}
+                <div>
+                    <label for="guest_email" class="mb-2 block text-sm font-medium text-gray-700">
+                        {{ __('Alamat Email') }}
+                    </label>
+
+                    <input
+                        type="email"
+                        name="guest_email"
+                        id="guest_email"
+                        value="{{ old('guest_email') }}"
+                        placeholder="{{ __('Masukkan alamat email') }}"
+                        autocomplete="email"
+                        required
+                        class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-brand-red focus:ring-2 focus:ring-red-100"
+                    >
+                </div>
+
+                {{-- Nomor Handphone --}}
+                <div>
+                    <label for="guest_phone" class="mb-2 block text-sm font-medium text-gray-700">
+                        {{ __('Nomor Handphone') }}
+                    </label>
+
+                    <input
+                        type="tel"
+                        name="guest_phone"
+                        id="guest_phone"
+                        value="{{ old('guest_phone') }}"
+                        placeholder="{{ __('Contoh: 081234567890') }}"
+                        autocomplete="tel"
+                        required
+                        class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-brand-red focus:ring-2 focus:ring-red-100"
+                    >
+                </div>
+
+            </div>
+
+            {{-- Tombol submit --}}
+            <button
+                type="submit"
+                id="guestSubmitButton"
+                class="mt-6 flex w-full items-center justify-center rounded-lg bg-brand-red px-6 py-4 text-sm font-semibold uppercase tracking-wider text-white transition hover:bg-red-700"
+            >
+                {{ __('Konfirmasi sebagai Tamu') }}
+            </button>
+
+            <button
+                type="button"
+                id="backToBookingOptions"
+                class="mt-3 w-full py-2 text-sm font-medium text-gray-500 transition hover:text-brand-red"
+            >
+                {{ __('Kembali ke Pilihan') }}
+            </button>
+        </div>
+
+        <p class="mt-6 text-center text-xs leading-5 text-gray-400">
+            {{ __('Informasi Anda digunakan untuk keperluan pemesanan Arum Bromo Villas.') }}
+        </p>
+
+    </div>
+</div>
+
         </form>
     </section>
 </main>
@@ -574,24 +760,41 @@
 
 <script>
 (function () {
-    // Subtotal dihitung di server (sudah termasuk high season & jumlah unit)
     const subtotal = @js((float) $subtotal);
 
-    const form         = document.getElementById('bookingForm');
-    const radios       = document.querySelectorAll('input[name="voucher_id"]');
-    const discountRow  = document.getElementById('discountRow');
+    const form = document.getElementById('bookingForm');
+    const radios = document.querySelectorAll('input[name="voucher_id"]');
+    const discountRow = document.getElementById('discountRow');
     const discountText = document.getElementById('voucherDiscount');
-    const voucherName  = document.getElementById('voucherName');
-    const finalPrice   = document.getElementById('finalPrice');
-    const submitButton = document.getElementById('submitButton');
+    const voucherName = document.getElementById('voucherName');
+    const finalPrice = document.getElementById('finalPrice');
+
+    // Modal
+    const modal = document.getElementById('bookingModal');
+    const openModalButton = document.getElementById('openBookingModal');
+    const closeModalButton = document.getElementById('closeBookingModal');
+    const showGuestFormButton = document.getElementById('showGuestForm');
+    const guestFormSection = document.getElementById('guestFormSection');
+    const backButton = document.getElementById('backToBookingOptions');
+
+    // Form tamu
+    const guestName = document.getElementById('guest_name');
+    const guestEmail = document.getElementById('guest_email');
+    const guestPhone = document.getElementById('guest_phone');
+    const guestSubmitButton = document.getElementById('guestSubmitButton');
 
     const processingText = @js(__('Memproses...'));
 
     const rupiah = (value) => 'Rp' + Math.round(value).toLocaleString('id-ID');
 
+    // =========================
+    // PERHITUNGAN VOUCHER
+    // =========================
     function calculateDiscount(radio) {
         const value = parseFloat(radio.dataset.value) || 0;
-        const max   = radio.dataset.max !== '' ? parseFloat(radio.dataset.max) : null;
+        const max = radio.dataset.max !== ''
+            ? parseFloat(radio.dataset.max)
+            : null;
 
         let discount = radio.dataset.type === 'percentage'
             ? subtotal * value / 100
@@ -605,14 +808,18 @@
     }
 
     function updateSummary() {
-        const selected = Array.from(radios).find(r => r.checked && r.value !== '');
+        const selected = Array.from(radios).find(
+            radio => radio.checked && radio.value !== ''
+        );
+
         const discount = selected ? calculateDiscount(selected) : 0;
 
         if (selected && discount > 0) {
             discountRow.classList.remove('hidden');
             discountRow.classList.add('flex');
+
             discountText.textContent = '-' + rupiah(discount);
-            voucherName.textContent  = selected.dataset.name;
+            voucherName.textContent = selected.dataset.name;
         } else {
             discountRow.classList.add('hidden');
             discountRow.classList.remove('flex');
@@ -621,16 +828,80 @@
         finalPrice.textContent = rupiah(subtotal - discount);
     }
 
-    radios.forEach(radio => radio.addEventListener('change', updateSummary));
+    radios.forEach(radio => {
+        radio.addEventListener('change', updateSummary);
+    });
 
-    // Cegah submit ganda
-    form.addEventListener('submit', function () {
-        submitButton.disabled = true;
-        submitButton.textContent = processingText;
+    // =========================
+    // MODAL BOOKING
+    // =========================
+    function openModal() {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeModal() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('overflow-hidden');
+
+        guestFormSection.classList.add('hidden');
+        showGuestFormButton.classList.remove('hidden');
+    }
+
+    openModalButton.addEventListener('click', openModal);
+
+    closeModalButton.addEventListener('click', closeModal);
+
+    // Klik area gelap untuk menutup modal
+    modal.addEventListener('click', function (event) {
+        if (event.target === modal) {
+            closeModal();
+        }
+    });
+
+    // Tampilkan form tamu
+    showGuestFormButton.addEventListener('click', function () {
+        guestFormSection.classList.remove('hidden');
+        showGuestFormButton.classList.add('hidden');
+
+        guestName.focus();
+    });
+
+    // Kembali ke pilihan login atau tamu
+    backButton.addEventListener('click', function () {
+        guestFormSection.classList.add('hidden');
+        showGuestFormButton.classList.remove('hidden');
+    });
+
+    // Tutup dengan tombol Escape
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeModal();
+        }
+    });
+
+    // =========================
+    // SUBMIT BOOKING TAMU
+    // =========================
+    form.addEventListener('submit', function (event) {
+        if (!guestName.value.trim() ||
+            !guestEmail.value.trim() ||
+            !guestPhone.value.trim()) {
+            event.preventDefault();
+            return;
+        }
+
+        guestSubmitButton.disabled = true;
+        guestSubmitButton.textContent = processingText;
     });
 
     updateSummary();
 })();
 </script>
+
 
 @include('layout.footer')

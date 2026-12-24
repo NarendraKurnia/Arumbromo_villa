@@ -58,14 +58,6 @@
             </a>
           </li>
           <li class="nav-item">
-            <a href="{{ asset('adminvillas/review') }}" class="nav-link">
-              <i class="nav-icon fas fa-book"></i>
-              <p>
-                Review Customer
-              </p>
-            </a>
-          </li>
-          <li class="nav-item">
             <a href="{{ route('adminarum.seasonal.index') }}"
                 class="nav-link {{ request()->routeIs('adminarum.seasonal.*') ? 'active' : '' }}">
                 <i class="nav-icon fas fa-calendar-alt"></i>
@@ -107,6 +99,15 @@
               class="nav-link {{ request()->routeIs('adminarum.review.*') ? 'active' : '' }}">
                 <i class="nav-icon fas fa-star"></i>
                 <p>Manajemen Review</p>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ route('adminarum.payment_methods.index') }}"
+              class="nav-link {{ request()->routeIs('adminarum.payment_methods.*') ? 'active' : '' }}">
+
+                <i class="nav-icon fas fa-wallet"></i>
+
+                <p>Metode Pembayaran</p>
             </a>
         </li>
         </ul>

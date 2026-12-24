@@ -4,45 +4,46 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Log;
-use App\Models\Booking;
-use App\Models\Payment;
-use App\Models\User;
-
-use App\Services\MidtransService;
-
 use Carbon\Carbon;
-use Exception;
 
 class PaymentController extends Controller
 {
-    protected $midtrans;
-
-    public function __construct(MidtransService $midtrans)
-    {
-        $this->midtrans = $midtrans;
-    }
-
     /**
-     * Membuat transaksi pembayaran.
+     * Memeriksa akses customer terhadap booking.
      */
-    public function create($bookingCode)
+    private function findBooking($bookingCode)
     {
         $userId = session('id_user');
 
-        if (!$userId) {
-            return redirect()->route('login');
+        $query = DB::table('bookings')
+            ->where('booking_code', $bookingCode);
+
+        if ($userId) {
+            $query->where('user_id', $userId);
+        } else {
+            if (session('guest_booking_code') !== $bookingCode) {
+                abort(403);
+            }
+
+            $query->whereNull('user_id');
         }
 
-        $booking = Booking::where('booking_code', $bookingCode)
-            ->where('user_id', $userId)
-            ->firstOrFail();
+        return $query->firstOrFail();
+    }
+
+    /**
+     * Halaman pilihan pembayaran.
+     */
+    public function create($bookingCode)
+    {
+        $booking = $this->findBooking($bookingCode);
 
         if ($booking->status !== 'pending') {
             return redirect()
                 ->route('booking.detail', $bookingCode)
-                ->with('error', 'Booking ini tidak dapat dibayar.');
+                ->with('error', 'Booking tidak dapat dibayar.');
         }
 
         if (
@@ -51,293 +52,258 @@ class PaymentController extends Controller
         ) {
             return redirect()
                 ->route('booking.detail', $bookingCode)
-                ->with('error', 'Waktu pembayaran booking telah berakhir.');
+                ->with('error', 'Waktu pembayaran telah berakhir.');
         }
 
-        if ($booking->total_amount <= 0) {
-            return back()->with('error', 'Total pembayaran tidak valid.');
-        }
+        $paymentMethods = DB::table('payment_methods')
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get();
 
-        // Cek apakah sudah ada pembayaran berhasil.
-        $successfulPayment = Payment::where('booking_id', $booking->id)
-            ->where('status', 'verified')
+        $payment = DB::table('payments')
+            ->where('booking_id', $booking->id)
+            ->where('status', 'pending')
+            ->latest('id')
             ->first();
 
-        if ($successfulPayment) {
-            return redirect()
-                ->route('booking.detail', $bookingCode)
-                ->with('info', 'Booking ini sudah dibayar.');
+        $selectedMethod = null;
+
+        if ($payment && $payment->payment_method_id) {
+            $selectedMethod = DB::table('payment_methods')
+                ->where('id', $payment->payment_method_id)
+                ->where('status', 'active')
+                ->first();
         }
 
-        // Ambil data pelanggan.
-        $user = User::findOrFail($userId);
-
-        // Buat ID transaksi unik.
-        $paymentCode = 'PAY-' . strtoupper(Str::random(12));
-
-        $orderId = 'ARV-' . $booking->id . '-' . strtoupper(Str::random(8));
-
-        $amount = (int) round((float) $booking->total_amount);
-
-        // Simpan data pembayaran terlebih dahulu.
-        $payment = Payment::create([
-            'booking_id' => $booking->id,
-            'gateway' => 'midtrans',
-            'payment_code' => $paymentCode,
-            'midtrans_order_id' => $orderId,
-            'amount' => $amount,
-            'status' => 'pending',
+        return view('booking.payment', [
+            'title' => 'Pembayaran - Arum Bromo Villas',
+            'booking' => $booking,
+            'paymentMethods' => $paymentMethods,
+            'payment' => $payment,
+            'selectedMethod' => $selectedMethod,
         ]);
-
-        try {
-
-            $params = [
-    'transaction_details' => [
-        'order_id' => $orderId,
-        'gross_amount' => $amount,
-    ],
-
-    // Metode pembayaran yang diperbolehkan.
-    // Kartu kredit sengaja tidak dimasukkan.
-    'enabled_payments' => [
-        'gopay',
-        'shopeepay',
-        'other_qris',
-
-        'bca_va',
-        'bni_va',
-        'bri_va',
-        'permata_va',
-        'echannel',
-    ],
-
-    'customer_details' => [
-        'first_name' => $user->name,
-        'email' => $user->email,
-        'phone' => $user->phone ?? '',
-    ],
-
-    'item_details' => [
-        [
-            'id' => 'BOOKING-' . $booking->id,
-            'price' => $amount,
-            'quantity' => 1,
-            'name' => 'Booking Arum Bromo Villas',
-        ],
-    ],
-
-    'expiry' => [
-        'start_time' => now()->format('Y-m-d H:i:s O'),
-        'unit' => 'minute',
-        'duration' => 30,
-    ],
-];
-
-            $transaction = $this->midtrans->createTransaction($params);
-
-            $payment->update([
-                'snap_token' => $transaction->token,
-                'redirect_url' => $transaction->redirect_url,
-            ]);
-
-            return view('booking.payment', [
-                'title' => 'Pembayaran - Arum Bromo Villas',
-                'booking' => $booking,
-                'payment' => $payment,
-                'snapToken' => $transaction->token,
-                'clientKey' => config('services.midtrans.client_key'),
-                'isProduction' => config('services.midtrans.is_production'),
-            ]);
-
-        } catch (Exception $e) {
-
-    $payment->update([
-        'admin_note' => 'Gagal membuat transaksi Midtrans.',
-    ]);
-
-    Log::error('Midtrans Payment Error', [
-        'booking_code' => $bookingCode,
-        'payment_code' => $paymentCode,
-        'message' => $e->getMessage(),
-    ]);
-
-    return redirect()
-        ->route('booking.detail', $bookingCode)
-        ->with('error', 'Gagal membuat pembayaran. Silakan coba kembali.');
-}
     }
 
     /**
- * Menerima notifikasi pembayaran dari Midtrans.
- */
-public function notification(Request $request)
-{
-    $notification = $request->all();
+     * Memilih metode pembayaran.
+     */
+    public function selectMethod(Request $request, $bookingCode)
+    {
+        $booking = $this->findBooking($bookingCode);
 
-    // Ambil data notifikasi.
-    $orderId = $notification['order_id'] ?? null;
-    $statusCode = $notification['status_code'] ?? null;
-    $grossAmount = $notification['gross_amount'] ?? null;
-    $signatureKey = $notification['signature_key'] ?? null;
+        if ($booking->status !== 'pending') {
+            return back()->with('error', 'Booking tidak dapat dibayar.');
+        }
 
-    if (!$orderId || !$statusCode || !$grossAmount || !$signatureKey) {
-        return response()->json([
-            'message' => 'Data notifikasi tidak lengkap.'
-        ], 400);
-    }
+        if (
+            $booking->expires_at &&
+            Carbon::parse($booking->expires_at)->isPast()
+        ) {
+            return back()->with('error', 'Waktu pembayaran telah berakhir.');
+        }
 
-    // Verifikasi signature Midtrans.
-    $serverKey = config('services.midtrans.server_key');
-
-    $expectedSignature = hash(
-        'sha512',
-        $orderId . $statusCode . $grossAmount . $serverKey
-    );
-
-    if (!hash_equals($expectedSignature, $signatureKey)) {
-
-        Log::warning('Midtrans invalid signature', [
-            'order_id' => $orderId,
+        $validated = $request->validate([
+            'payment_method_id' => [
+                'required',
+                'integer',
+                'exists:payment_methods,id',
+            ],
         ]);
 
-        return response()->json([
-            'message' => 'Invalid signature.'
-        ], 401);
-    }
+        $method = DB::table('payment_methods')
+            ->where('id', $validated['payment_method_id'])
+            ->where('status', 'active')
+            ->first();
 
-    try {
+        if (!$method) {
+            return back()->with('error', 'Metode pembayaran tidak tersedia.');
+        }
 
-        DB::transaction(function () use ($notification, $orderId, $grossAmount) {
+        DB::transaction(function () use ($booking, $method) {
 
-            // Kunci data pembayaran agar tidak diproses bersamaan.
-            $payment = Payment::where('midtrans_order_id', $orderId)
+            $payment = DB::table('payments')
+                ->where('booking_id', $booking->id)
+                ->where('status', 'pending')
                 ->lockForUpdate()
                 ->first();
 
-            if (!$payment) {
-                throw new Exception('Data pembayaran tidak ditemukan.');
-            }
+            $data = [
+                'gateway' => 'manual',
+                'payment_method_id' => $method->id,
+                'amount' => $booking->total_amount,
+                'updated_at' => now(),
+            ];
 
-            // Pastikan nominal sesuai dengan database.
-            $notificationAmount = (int) round((float) $grossAmount * 100);
-            $databaseAmount = (int) round((float) $payment->amount * 100);
+            if ($payment) {
+                // Jika metode diganti, hapus bukti pembayaran sebelumnya.
+                if (
+                    $payment->payment_method_id != $method->id &&
+                    $payment->proof_image
+                ) {
+                    Storage::disk('public')->delete($payment->proof_image);
 
-            if ($notificationAmount !== $databaseAmount) {
-                throw new Exception('Nominal pembayaran tidak sesuai.');
-            }
-
-            $transactionStatus = $notification['transaction_status'] ?? null;
-            $fraudStatus = $notification['fraud_status'] ?? null;
-
-            // Simpan informasi transaksi Midtrans.
-            $payment->transaction_id = $notification['transaction_id'] ?? null;
-            $payment->transaction_status = $transactionStatus;
-            $payment->payment_type = $notification['payment_type'] ?? null;
-            $payment->fraud_status = $fraudStatus;
-            $payment->transaction_time = $notification['transaction_time'] ?? null;
-            $payment->settlement_time = $notification['settlement_time'] ?? null;
-            $payment->expiry_time = $notification['expiry_time'] ?? null;
-            $payment->response_payload = $notification;
-
-            $paymentSuccess = (
-                $transactionStatus === 'settlement'
-            ) || (
-                $transactionStatus === 'capture'
-                && $fraudStatus === 'accept'
-            );
-
-            if ($paymentSuccess) {
-
-                // Jangan mengulang proses jika sudah terverifikasi.
-                if ($payment->status === 'verified') {
-                    $payment->save();
-                    return;
+                    $data['proof_image'] = null;
                 }
 
-                $booking = Booking::where('id', $payment->booking_id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
+                DB::table('payments')
+                    ->where('id', $payment->id)
+                    ->update($data);
+            } else {
+                do {
+                    $paymentCode = 'PAY-' . strtoupper(Str::random(12));
 
-                // Update status pembayaran.
-                $payment->status = 'verified';
-                $payment->payment_date = now();
-                $payment->verified_at = now();
-
-                // Update status booking.
-                if ($booking->status === 'pending') {
-                    $booking->status = 'confirmed';
-                    $booking->save();
-                }
-
-                $payment->save();
-
-                /*
-                 * Proses voucher hanya satu kali.
-                 */
-                if ($booking->voucher_id) {
-
-                    $existingRedemption = DB::table('voucher_redemptions')
-                        ->where('voucher_id', $booking->voucher_id)
-                        ->where('booking_id', $booking->id)
+                    $exists = DB::table('payments')
+                        ->where('payment_code', $paymentCode)
                         ->exists();
 
-                    if (!$existingRedemption) {
+                } while ($exists);
 
-                        DB::table('voucher_redemptions')->insert([
-                            'voucher_id' => $booking->voucher_id,
-                            'booking_id' => $booking->id,
-                            'user_id' => $booking->user_id,
-                            'discount_amount' => $booking->discount_amount,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-
-                        DB::table('vouchers')
-                            ->where('id', $booking->voucher_id)
-                            ->increment('used_count');
-                    }
-                }
-
-                Log::info('Midtrans payment successfully verified', [
-                    'order_id' => $orderId,
-                    'booking_code' => $booking->booking_code,
-                ]);
-
-            } elseif (in_array($transactionStatus, ['deny', 'cancel', 'expire'])) {
-
-                // Jangan menurunkan status pembayaran yang sudah berhasil.
-                if ($payment->status !== 'verified') {
-                    $payment->status = 'rejected';
-                }
-
-                $payment->save();
-
-            } elseif ($transactionStatus === 'refund') {
-
-                $payment->status = 'refunded';
-                $payment->save();
-
-            } else {
-
-                // Contohnya status pending.
-                $payment->save();
+                DB::table('payments')->insert(array_merge($data, [
+                    'booking_id' => $booking->id,
+                    'payment_code' => $paymentCode,
+                    'status' => 'pending',
+                    'created_at' => now(),
+                ]));
             }
         });
 
-        return response()->json([
-            'message' => 'Notification processed successfully.'
-        ], 200);
+        return redirect()
+            ->route('payment.create', $bookingCode)
+            ->with('success', 'Metode pembayaran berhasil dipilih.');
+    }
 
-    } catch (Exception $e) {
+    /**
+     * Mengunggah bukti pembayaran.
+     */
+    public function uploadProof(Request $request, $bookingCode)
+    {
+        $booking = $this->findBooking($bookingCode);
 
-        Log::error('Midtrans notification processing failed', [
-            'order_id' => $orderId,
-            'message' => $e->getMessage(),
+        if ($booking->status !== 'pending') {
+            return back()->with('error', 'Booking tidak dapat dibayar.');
+        }
+
+        if (
+            $booking->expires_at &&
+            Carbon::parse($booking->expires_at)->isPast()
+        ) {
+            return back()->with('error', 'Waktu pembayaran telah berakhir.');
+        }
+
+        $validated = $request->validate([
+            'proof_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
-        return response()->json([
-            'message' => 'Notification processing failed.'
-        ], 500);
+        $payment = DB::table('payments')
+            ->where('booking_id', $booking->id)
+            ->where('status', 'pending')
+            ->whereNotNull('payment_method_id')
+            ->latest('id')
+            ->first();
+
+        if (!$payment) {
+            return back()->with(
+                'error',
+                'Pilih metode pembayaran terlebih dahulu.'
+            );
+        }
+
+        $path = $request->file('proof_image')
+            ->store('payments/proofs', 'public');
+
+        if ($payment->proof_image) {
+            Storage::disk('public')->delete($payment->proof_image);
+        }
+
+        DB::table('payments')
+            ->where('id', $payment->id)
+            ->update([
+                'proof_image' => $path,
+                'updated_at' => now(),
+            ]);
+
+        return redirect()
+            ->route('payment.create', $bookingCode)
+            ->with('success', 'Bukti pembayaran berhasil dikirim. Menunggu verifikasi admin.');
     }
-}
+
+    /**
+     * Konfirmasi booking melalui WhatsApp.
+     */
+    public function whatsappConfirmation($bookingCode)
+    {
+        $booking = $this->findBooking($bookingCode);
+
+        // Mengambil data pembayaran tanpa Eloquent.
+        $payment = DB::table('payments')
+            ->where('booking_id', $booking->id)
+            ->latest('id')
+            ->first();
+
+        if (!$payment || !$payment->proof_image) {
+            return redirect()
+                ->route('payment.create', $bookingCode)
+                ->with('error', 'Silakan unggah bukti pembayaran terlebih dahulu.');
+        }
+
+        // Mengambil nama pelanggan.
+        $customerName = $booking->guest_name ?? null;
+
+        if ($booking->user_id) {
+            $user = DB::table('users')
+                ->where('id', $booking->user_id)
+                ->first();
+
+            if ($user) {
+                $customerName = $user->nama
+                    ?? $user->name
+                    ?? $user->username
+                    ?? $customerName;
+            }
+        }
+
+        $customerName = $customerName ?: 'Pelanggan';
+
+        // Mengambil nama metode pembayaran.
+        $method = null;
+
+        if ($payment->payment_method_id) {
+            $method = DB::table('payment_methods')
+                ->where('id', $payment->payment_method_id)
+                ->first();
+        }
+
+        $paymentMethod = $method->name ?? 'Belum dipilih';
+
+        $adminNumber = config('services.whatsapp.admin_number');
+
+        if (!$adminNumber) {
+            return redirect()
+                ->route('payment.create', $bookingCode)
+                ->with('error', 'Nomor WhatsApp admin belum dikonfigurasi.');
+        }
+
+        // Membuat pesan WhatsApp.
+        $message = "Halo Admin Arum Bromo Villas, saya ingin mengonfirmasi pesanan.\n\n";
+
+        $message .= "KODE BOOKING: {$booking->booking_code}\n";
+        $message .= "Nama: {$customerName}\n";
+        $message .= "Check-in: {$booking->check_in}\n";
+        $message .= "Check-out: {$booking->check_out}\n";
+        $message .= "Jumlah Tamu: {$booking->total_guests} orang\n";
+        $message .= "Total Malam: {$booking->total_nights} malam\n";
+
+        $message .= "Total Pembayaran: Rp "
+            . number_format($booking->total_amount, 0, ',', '.') . "\n";
+
+        $message .= "Metode Pembayaran: {$paymentMethod}\n\n";
+
+        $message .= "Saya sudah melakukan pembayaran melalui website. ";
+        $message .= "Terima kasih.";
+
+        $whatsappUrl = 'https://wa.me/' . $adminNumber
+            . '?text=' . urlencode($message);
+
+        return redirect()->away($whatsappUrl);
+    }
 }

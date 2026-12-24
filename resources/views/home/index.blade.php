@@ -42,7 +42,7 @@
 <section id="booking"
     class="relative flex min-h-[85vh] flex-col overflow-hidden bg-brand-black pt-[var(--header-h)] text-white">
 
-    <img src="https://images.unsplash.com/photo-1540541338287-41700207dee6?w=1920"
+    <img src="{{asset('umum/images/Arum-Bromo-Villas-teras.jpg') }}"
         alt="Arum Bromo Villas"
         class="absolute inset-0 h-full w-full object-cover"
         fetchpriority="high">
@@ -202,7 +202,7 @@
     <div class="relative z-10 grid grid-cols-2 border-t border-white/15 lg:grid-cols-3">
 
         @foreach ([
-            ['7+', __('Kamar Pilihan')],
+            ['10+', __('Kamar Pilihan')],
             ['500+', __('Tamu Puas')],
             ['4.9', __('Rating Rata-rata')]
         ] as $i => [$number, $label])
@@ -292,7 +292,7 @@
 {{-- BANNER PENUH --}}
 <section class="relative h-[60vh] overflow-hidden lg:h-[80vh]">
 
-    <img src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=1920"
+    <img src="{{asset('umum/images/Arum-Bromo-Villas-taman.jpg') }}"
         alt="Villa"
         class="absolute inset-0 h-full w-full object-cover"
         loading="lazy">
@@ -492,6 +492,7 @@
 
     <div class="rounded-xl bg-[#f5f5f5] px-4 py-14 sm:px-8 lg:px-12 lg:py-20">
 
+        {{-- HEADER --}}
         <p class="text-xs font-medium uppercase tracking-widest">
             <span class="mr-2 inline-block h-2 w-2 rounded-full bg-brand-red"></span>
             {{ __('Kata Mereka') }}
@@ -503,89 +504,313 @@
             {{ __('Kami') }}
         </h2>
 
-        <div class="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        @php
+            $latestReviews = collect($reviews)
+                ->sortByDesc('created_at')
+                ->take(20)
+                ->values();
 
-            @forelse ($reviews as $review)
+            $reviewPages = $latestReviews->chunk(4);
+        @endphp
 
-                @php
-                    /*
-                    |--------------------------------------------------------------------------
-                    | DATA REVIEW
-                    |--------------------------------------------------------------------------
-                    | Sesuai tabel review:
-                    | id_review, nama, keterangan, rating, created_at
-                    */
+        @if($latestReviews->isNotEmpty())
 
-                    $nama = data_get($review, 'nama') ?? __('Pengunjung');
+            <div id="review-slider" class="mt-10">
 
-                    // PERBAIKAN: mengambil keterangan dari tabel review
-                    $komentar = data_get($review, 'keterangan') ?? '';
+                {{-- REVIEW SLIDES --}}
+                <div aria-live="polite">
 
-                    $rating = (int) (data_get($review, 'rating') ?? 5);
-                    $rating = max(0, min(5, $rating));
-                @endphp
+                    @foreach($reviewPages as $page)
 
-                <figure class="flex flex-col rounded-lg bg-[#eeeeee] p-6">
+                        <div data-review-page>
 
-                    {{-- RATING --}}
-                    <div class="text-brand-red" aria-label="{{ $rating }} {{ __('bintang') }}">
+                            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
 
-                        @for ($i = 1; $i <= 5; $i++)
+                                @foreach($page as $review)
 
-                            <span class="{{ $i <= $rating ? '' : 'text-gray-300' }}">
-                                ★
-                            </span>
+                                    @php
+                                        $nama = data_get($review, 'nama') ?: __('Pengunjung');
 
-                        @endfor
+                                        $komentar = data_get($review, 'keterangan') ?? '';
 
-                    </div>
+                                        $rating = max(0, min(5,
+                                            (int) (data_get($review, 'rating') ?? 5)
+                                        ));
 
-                    {{-- KETERANGAN REVIEW --}}
-                    <blockquote class="mt-4 flex-1 whitespace-pre-line font-light leading-relaxed text-brand-black/80">
+                                        $createdAt = data_get($review, 'created_at');
 
-                        {{ $komentar !== '' ? '“' . $komentar . '”' : __('Belum ada keterangan ulasan.') }}
+                                        $waktu = $createdAt
+                                            ? \Illuminate\Support\Carbon::parse($createdAt)
+                                                ->locale('id')
+                                                ->diffForHumans()
+                                            : null;
 
-                    </blockquote>
+                                        $initial = mb_strtoupper(mb_substr($nama, 0, 1));
+                                    @endphp
 
-                    {{-- IDENTITAS CUSTOMER --}}
-                    <figcaption class="mt-6 border-t border-brand-stroke pt-4">
+                                    <figure class="flex min-h-[250px] flex-col rounded-xl
+                                        border border-gray-200 bg-white p-6 shadow-sm
+                                        transition-shadow duration-300 hover:shadow-lg">
 
-                        <p class="font-heading font-semibold uppercase text-[#C4141B]">
-                            {{ $nama }}
-                        </p>
+                                        {{-- RATING --}}
+                                        <div class="flex items-center gap-1"
+                                            aria-label="{{ $rating }} {{ __('bintang') }}">
 
-                    </figcaption>
+                                            @for($i = 1; $i <= 5; $i++)
+                                                <span aria-hidden="true"
+                                                    class="text-xl {{ $i <= $rating ? 'text-[#F5B301]' : 'text-gray-300' }}">
+                                                    ★
+                                                </span>
+                                            @endfor
 
-                </figure>
+                                        </div>
 
-            @empty
+                                        {{-- KOMENTAR --}}
+                                        <blockquote class="mt-4 flex-1 whitespace-pre-line
+                                            text-sm leading-relaxed text-brand-black/80">
+                                            @if($komentar !== '')
+                                                “{{ $komentar }}”
+                                            @else
+                                                {{ __('Belum ada keterangan ulasan.') }}
+                                            @endif
+                                        </blockquote>
 
-                <div class="col-span-full py-12 text-center">
+                                        {{-- IDENTITAS DAN WAKTU --}}
+                                        <figcaption class="mt-6 flex items-center gap-3
+                                            border-t border-gray-200 pt-4">
 
-                    <h3 class="font-heading text-xl font-semibold">
-                        {{ __('Belum Ada Review') }}
-                    </h3>
+                                            <div class="flex h-10 w-10 shrink-0 items-center
+                                                justify-center rounded-full bg-brand-red
+                                                font-heading font-semibold text-white">
+                                                {{ $initial }}
+                                            </div>
 
-                    <p class="mt-2 text-sm text-gray-500">
-                        {{ __('Jadilah pengunjung pertama yang memberikan ulasan.') }}
-                    </p>
+                                            <div class="min-w-0">
+
+                                                <p class="break-words font-heading text-sm
+                                                    font-semibold uppercase text-[#C4141B]">
+                                                    {{ $nama }}
+                                                </p>
+
+                                                @if($waktu)
+                                                    <p class="mt-1 flex items-center gap-1.5
+                                                        text-xs text-gray-500">
+
+                                                        {{-- ICON JAM --}}
+                                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                                            class="h-3.5 w-3.5 shrink-0"
+                                                            fill="none"
+                                                            viewBox="0 0 24 24"
+                                                            stroke="currentColor"
+                                                            stroke-width="1.8"
+                                                            aria-hidden="true">
+                                                            <circle cx="12" cy="12" r="9"/>
+                                                            <path stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                d="M12 7v5l3 2"/>
+                                                        </svg>
+
+                                                        {{ $waktu }}
+
+                                                    </p>
+                                                @endif
+
+                                            </div>
+
+                                        </figcaption>
+
+                                    </figure>
+
+                                @endforeach
+
+                            </div>
+
+                        </div>
+
+                    @endforeach
 
                 </div>
 
-            @endforelse
+                {{-- NAVIGATION --}}
+                @if($reviewPages->count() > 1)
 
-        </div>
+                    <div class="mt-8 flex flex-wrap items-center justify-between gap-4">
+
+                        {{-- COUNTER --}}
+                        <p id="review-counter" class="text-sm text-gray-500"></p>
+
+                        <div class="flex items-center gap-3">
+
+                            {{-- PREVIOUS --}}
+                            <button type="button"
+                                id="review-prev"
+                                aria-label="{{ __('Review sebelumnya') }}"
+                                class="flex h-10 w-10 items-center justify-center rounded-full
+                                    border border-gray-300 bg-white text-brand-black
+                                    transition hover:border-brand-red hover:bg-brand-red
+                                    hover:text-white disabled:cursor-not-allowed
+                                    disabled:opacity-40">
+
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                    class="h-5 w-5"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M15 18l-6-6 6-6"/>
+                                </svg>
+
+                            </button>
+
+                            {{-- DOTS --}}
+                            <div id="review-dots" class="flex items-center gap-2"></div>
+
+                            {{-- NEXT --}}
+                            <button type="button"
+                                id="review-next"
+                                aria-label="{{ __('Review berikutnya') }}"
+                                class="flex h-10 w-10 items-center justify-center rounded-full
+                                    border border-gray-300 bg-white text-brand-black
+                                    transition hover:border-brand-red hover:bg-brand-red
+                                    hover:text-white disabled:cursor-not-allowed
+                                    disabled:opacity-40">
+
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                    class="h-5 w-5"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M9 18l6-6-6-6"/>
+                                </svg>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                @endif
+
+            </div>
+
+        @else
+
+            {{-- EMPTY STATE --}}
+            <div class="py-12 text-center">
+
+                <h3 class="font-heading text-xl font-semibold">
+                    {{ __('Belum Ada Review') }}
+                </h3>
+
+                <p class="mt-2 text-sm text-gray-500">
+                    {{ __('Jadilah pengunjung pertama yang memberikan ulasan.') }}
+                </p>
+
+            </div>
+
+        @endif
+
     </div>
+
 </section>
+
+
+{{-- REVIEW SLIDER SCRIPT --}}
+<script>
+(() => {
+    const slider = document.getElementById('review-slider');
+
+    if (!slider) return;
+
+    const pages = Array.from(slider.querySelectorAll('[data-review-page]'));
+
+    const prev = document.getElementById('review-prev');
+    const next = document.getElementById('review-next');
+    const dots = document.getElementById('review-dots');
+    const counter = document.getElementById('review-counter');
+
+    let current = 0;
+
+    if (!pages.length) return;
+
+    // Hanya satu halaman
+    if (pages.length === 1) {
+        pages[0].hidden = false;
+        return;
+    }
+
+    function showPage(index) {
+        current = Math.max(0, Math.min(index, pages.length - 1));
+
+        pages.forEach((page, i) => {
+            page.hidden = i !== current;
+        });
+
+        prev.disabled = current === 0;
+        next.disabled = current === pages.length - 1;
+
+        counter.textContent =
+            `Halaman ${current + 1} dari ${pages.length}`;
+
+        Array.from(dots.children).forEach((dot, i) => {
+            dot.className = i === current
+                ? 'h-2.5 w-6 rounded-full bg-brand-red transition-all'
+                : 'h-2.5 w-2.5 rounded-full bg-gray-300 transition-all hover:bg-gray-400';
+
+            dot.setAttribute('aria-current', i === current ? 'true' : 'false');
+        });
+    }
+
+    // Buat indikator halaman
+    pages.forEach((page, i) => {
+        const dot = document.createElement('button');
+
+        dot.type = 'button';
+        dot.setAttribute('aria-label', `Halaman review ${i + 1}`);
+
+        dot.addEventListener('click', () => showPage(i));
+
+        dots.appendChild(dot);
+    });
+
+    prev.addEventListener('click', () => showPage(current - 1));
+
+    next.addEventListener('click', () => showPage(current + 1));
+
+    // Navigasi keyboard saat fokus berada di slider
+    slider.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            showPage(current + 1);
+        }
+
+        if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            showPage(current - 1);
+        }
+    });
+
+    showPage(0);
+})();
+</script>
 
 
 {{-- CTA --}}
 <section class="border-t border-brand-stroke-dark bg-brand-black">
 
     <a href="#booking"
-        class="group mx-auto flex flex-col items-start gap-3 px-4 py-16 sm:px-6 lg:px-10 lg:py-24">
+        class="group mx-auto flex flex-col items-start gap-3 px-4 py-16
+            sm:px-6 lg:px-10 lg:py-24">
 
-        <span class="text-xs font-semibold uppercase tracking-widest text-white/60 group-hover:text-white">
+        <span class="text-xs font-semibold uppercase tracking-widest
+            text-white/60 group-hover:text-white">
             {{ __('Siap berlibur?') }}
         </span>
 
